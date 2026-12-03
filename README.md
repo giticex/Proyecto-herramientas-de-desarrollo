@@ -77,6 +77,7 @@ docker compose up --build
 - El esquema se carga **solo la primera vez** que se crea el volumen; si ya existe, hay que aplicar migraciones a mano.
 - `script_mysql.sql` hace `DROP TABLE`: **no ejecutarlo sobre una base con datos**.
 - Para reiniciar desde cero: `docker compose down -v` (borra datos).
+- **Healthcheck del backend:** si el contenedor `app` no pasa a `healthy`, fuerza rebuild con `docker compose up --build` (una imagen antigua del backend sin Actuator expuesto devuelve 401 en `/actuator/health`).
 
 ### Verificar estado de salud de los contenedores
 
@@ -234,14 +235,19 @@ git push origin v0.1.2
 
 El static website devuelve **status 404** en `/login`, `/tienda/...` (aunque el body es `index.html`, así que el SPA pinta bien). No se arregla con configuración de Storage; requiere Front Door/CDN o volver a Static Web Apps. Se documenta como limitación conocida, no bloquea el deploy.
 
-## Documentación adicional
+## Índice de documentación
 
-- [Facturación por tienda](docs/facturacion-por-tienda.md)
-- [Solicitud y activación de tienda](docs/solicitudes-activacion-tienda.md)
-- [Migraciones de base de datos](docs/migraciones.md)
-- [Despliegue en Azure](docs/despliegue-azure.md)
-- [Guía de contribución](CONTRIBUTING.md)
-- [Laboratorios](laboratorios/README.md)
+| Documento | Descripción |
+|-----------|-------------|
+| [README principal](README.md) | Esta guía: puesta en marcha, variables, CI/CD, Azure, rutas y endpoints. |
+| [Facturación por tienda](docs/facturacion-por-tienda.md) | Configuración y prueba de facturación SUNAT por tienda (PDF, XML UBL 2.1, QR). |
+| [Solicitud y activación de tienda](docs/solicitudes-activacion-tienda.md) | Flujo completo: registro → aprobación → activación (roles `SOLICITANTE`/`SUPER_ADMIN`). |
+| [Migraciones de base de datos](docs/migraciones.md) | Orden, procedimientos, backup verificable, rollback, limitaciones `ddl-auto`. |
+| [Despliegue en Azure](docs/despliegue-azure.md) | Variables, secretos, aprovisionamiento maestro, verificación E2E, limitaciones. |
+| [Informe final del proyecto](docs/informe-final.md) | Arquitectura, contenedores, CI/CD, resultados, retos, conclusiones y anexos. |
+| [Guía de contribución](CONTRIBUTING.md) | Ramas, commits, issues, PRs. |
+| [Laboratorios](laboratorios/README.md) | Índice de informes de laboratorio del curso. |
+| [Frontend React](frontend-react/README.md) | Scripts, variables (`VITE_API_URL`), build, tests, Docker/nginx, despliegue Azure. |
 
 ## Flujo de trabajo con Git
 
