@@ -29,6 +29,10 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    static {
+        System.out.println(">>> SecurityConfig CLASS LOADED");
+    }
+
     private final TokenFiltro tokenFiltro;
     private final List<String> origenesPermitidos;
 

@@ -20,6 +20,10 @@ import java.util.Base64;
 @Service
 public class TokenService {
 
+    static {
+        System.out.println(">>> TokenService CLASS LOADED");
+    }
+
     private static final String ALGORITMO = "HmacSHA256";
     private static final String SEPARADOR = ".";
 
