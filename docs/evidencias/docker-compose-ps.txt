@@ -1,0 +1,30 @@
+﻿NAME: devops-ui-backend-1
+SERVICE: backend
+STATUS: Up 4 minutes (healthy)
+PORTS: 8080/tcp
+
+NAME: devops-ui-backend-2
+SERVICE: backend
+STATUS: Up 4 minutes (healthy)
+PORTS: 8080/tcp
+
+NAME: devops-ui-backend-3
+SERVICE: backend
+STATUS: Up About a minute (healthy)
+PORTS: 8080/tcp
+
+NAME: devops-ui-backend-4
+SERVICE: backend
+STATUS: Up About a minute (healthy)
+PORTS: 8080/tcp
+
+NAME: devops-ui-db-1
+SERVICE: db
+STATUS: Up 4 minutes (healthy)
+PORTS: 0.0.0.0:3407->3306/tcp, [::]:3407->3306/tcp
+
+NAME: devops-ui-frontend-1
+SERVICE: frontend
+STATUS: Up 3 minutes (healthy)
+PORTS: 0.0.0.0:5273->80/tcp, [::]:5273->80/tcp
+

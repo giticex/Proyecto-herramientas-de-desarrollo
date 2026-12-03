@@ -1,0 +1,8 @@
+﻿      replicas: 2
+      app-net: null
+      MYSQL_DATABASE: proyecto
+      app-net: null
+        source: mysql_data
+      app-net: null
+  app-net:
+    name: devops-ui_app-net

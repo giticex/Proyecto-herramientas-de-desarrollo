@@ -1,61 +1,83 @@
+# Infraestructura de contenedores: MySQL + backend (x2 réplicas) + nginx.
+# Un único punto de entrada (frontend:5173) hace de reverse proxy hacia el
+# backend, lo que permite escalar horizontalmente sin publicar puertos fijos.
 services:
-  mysql:
+  db:
     image: mysql:8.0
-    container_name: proyecto-mysql
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
-      MYSQL_DATABASE: proyecto
+      MYSQL_DATABASE: ${DB_NAME:-proyecto}
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4
     ports:
-      - "3307:3306"
+      - "${DB_PORT_HOST:-3307}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./database/script_mysql.sql:/docker-entrypoint-initdb.d/script_mysql.sql:ro
+      - ./database/script_mysql.sql:/docker-entrypoint-initdb.d/01-script_mysql.sql:ro
+      # El esquema base no incluye `publicada` ni solicitud_tienda; esta
+      # migración es idempotente y se aplica en el primer arranque para que
+      # `ddl-auto=validate` no aborte el backend.
+      - ./database/migracion_solicitudes_tienda.sql:/docker-entrypoint-initdb.d/02-migracion_solicitudes.sql:ro
+    networks:
+      - app-net
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p$$MYSQL_ROOT_PASSWORD"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASSWORD:-root}"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
 
-  app:
-    build: ./spring-backend
-    container_name: proyecto-spring-backend
+  backend:
+    build:
+      context: ./spring-backend
+      dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      DB_HOST: mysql
+      DB_HOST: db
       DB_PORT: 3306
-      DB_NAME: proyecto
+      DB_NAME: ${DB_NAME:-proyecto}
       DB_USER: ${DB_USER:-root}
       DB_PASSWORD: ${DB_PASSWORD:-root}
       PORT: 8080
       APP_TOKEN_SECRETO: ${APP_TOKEN_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion}
       APP_TOKEN_EXPIRACION_MINUTOS: ${APP_TOKEN_EXPIRACION_MINUTOS:-120}
       APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-http://localhost:5173,http://localhost:8080,http://localhost:4173}
-    ports:
-      - "8080:8080"
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75}
+    expose:
+      - "8080"
     depends_on:
-      mysql:
+      db:
         condition: service_healthy
+    networks:
+      - app-net
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
       interval: 15s
       timeout: 5s
       retries: 10
       start_period: 60s
+    # Escalabilidad horizontal: docker compose up -d --scale backend=2
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
 
   frontend:
     build:
       context: ./frontend-react
+      dockerfile: Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
-    container_name: proyecto-frontend
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5173}
     restart: unless-stopped
     ports:
-      - "5173:80"
+      - "${FRONTEND_PORT:-5173}:80"
     depends_on:
-      app:
+      backend:
         condition: service_healthy
+    networks:
+      - app-net
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
       interval: 15s
@@ -65,3 +87,8 @@ services:
 
 volumes:
   mysql_data:
+    driver: local
+
+networks:
+  app-net:
+    driver: bridge

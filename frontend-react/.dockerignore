@@ -1,6 +1,9 @@
 node_modules/
 dist/
+test/
 .idea/
 *.log
 .git
 .gitignore
+.vscode/
+README.md

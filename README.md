@@ -40,9 +40,13 @@ docs/               Guías de facturación por tienda y solicitudes
 frontend-react/     SPA React + Vite (única versión del frontend)
 spring-backend/     API REST en Spring Boot
 laboratorios/       Informes de los laboratorios del curso
+presentacion/       Diapositivas (Marp) y guion de exposición
 test/TDD/           Pruebas TDD iniciales (material legado)
-docker-compose.yml  MySQL, backend y frontend en contenedores
+docker-compose.yml  MySQL, backend (x2 réplicas) y frontend en contenedores
 ```
+
+- El material de exposición está en [presentacion/](presentacion/diapositivas.md) (diapositivas) y
+  [guion-exposicion.md](presentacion/guion-exposicion.md) (guion con tiempos y reparto).
 
 - **Eliminar** cualquier mención a `frontend/` (carpeta eliminada en commit `21feb4e`).
 - `database/` contiene el esquema y migraciones acumuladas.
@@ -53,6 +57,25 @@ docker-compose.yml  MySQL, backend y frontend en contenedores
 - **Sin Docker:** JDK 17, Node.js 22, MySQL 8.
 - Enlaces oficiales de descarga: [Docker](https://www.docker.com/products/docker-desktop/), [JDK 17](https://adoptium.net/temurin/releases/?version=17), [Node.js 22](https://nodejs.org/en/download/), [MySQL 8](https://dev.mysql.com/downloads/mysql/).
 
+## Arquitectura de contenedores
+
+```
+Navegador ──▶ frontend (nginx :5173) ──/api,/auth,...──▶ backend (réplicas :8080) ──▶ db (MySQL 8)
+                     │                                        │
+                 estáticos React                        red app-net (bridge)
+```
+
+| Servicio | Rol | Red | Persistencia |
+|---|---|---|---|
+| `db` | MySQL 8 con el esquema inicial | `app-net` | volumen `mysql_data` |
+| `backend` | Spring Boot (multi-stage Maven → JRE, usuario no-root) | `app-net` | — |
+| `frontend` | nginx: sirve la SPA y hace de reverse proxy al backend | `app-net` | — |
+
+- Un solo punto de entrada público (`FRONTEND_PORT`, por defecto `5173`). El backend **no** se publica: nginx resuelve `backend:8080` y reparte la carga entre las réplicas.
+- `backend` declara `deploy.replicas: 2`, por lo que el DNS de Docker balancea round-robin entre dos instancias.
+- Los tres servicios tienen `healthcheck`; `depends_on` usa `condition: service_healthy`.
+- Todos los contenedores usan `restart: unless-stopped`.
+
 ## Puesta en marcha con Docker
 
 ```bash
@@ -60,30 +83,47 @@ docker-compose.yml  MySQL, backend y frontend en contenedores
 cp .env.example .env   # Linux/macOS
 # copy .env.example .env   # Windows
 
-# 2. Levantar los contenedores
-docker compose up --build
+# 2. Construir y levantar en segundo plano
+docker compose up --build -d
+
+# 3. Escalar horizontalmente el backend (2 réplicas)
+docker compose up -d --scale backend=2
+
+# 4. Estado y salud de los contenedores
+docker compose ps
+
+# 5. Detener (añade -v para borrar también el volumen de MySQL)
+docker compose down
 ```
 
 | Servicio | URL / puerto | Notas |
 |---|---|---|
-| Frontend | http://localhost:5173 | nginx sirviendo el build; usa `VITE_API_URL` |
-| Backend | http://localhost:8080 | Spring Boot |
-| Backend Health | http://localhost:8080/actuator/health | Healthcheck (Spring Actuator) |
+| Frontend | http://localhost:5173 | nginx sirviendo el build + proxy de la API |
 | Frontend Health | http://localhost:5173/healthz | Healthcheck (nginx) |
+| API vía proxy | http://localhost:5173/api/... | nginx → `backend:8080` |
+| Backend Health | http://localhost:5173/actuator/health | a través del proxy |
 | MySQL | `localhost:3307` | usuario `root`, contraseña `DB_PASSWORD` (por defecto `root`) |
+
+**Credenciales de prueba (datos seed de `database/script_mysql.sql`):**
+
+| Rol | Usuario | Contraseña |
+|---|---|---|
+| Administrador de tienda | `admin` | `123456` |
+| Administrador de tienda | `luisg` | `123456` |
+| Cliente (comprador) | `luis@gmail.com` | `123456` |
 
 **Advertencias obligatorias:**
 
 - El esquema se carga **solo la primera vez** que se crea el volumen; si ya existe, hay que aplicar migraciones a mano.
 - `script_mysql.sql` hace `DROP TABLE`: **no ejecutarlo sobre una base con datos**.
 - Para reiniciar desde cero: `docker compose down -v` (borra datos).
-- **Healthcheck del backend:** si el contenedor `app` no pasa a `healthy`, fuerza rebuild con `docker compose up --build` (una imagen antigua del backend sin Actuator expuesto devuelve 401 en `/actuator/health`).
+- **Healthcheck del backend:** si `backend` no pasa a `healthy`, fuerza rebuild con `docker compose up --build -d` (una imagen antigua sin Actuator expuesto devuelve 401 en `/actuator/health`).
 
 ### Verificar estado de salud de los contenedores
 
 ```bash
 docker compose ps          # muestra columna STATUS con healthy/unhealthy
-curl -fsS http://localhost:8080/actuator/health
+curl -fsS http://localhost:5173/actuator/health
 curl -fsS http://localhost:5173/healthz
 ```
 
@@ -146,7 +186,7 @@ npm run dev
 **Notas:**
 
 - `APP_MAESTRO_*` solo se usan para aprovisionar la primera cuenta maestra; quitarlas después.
-- `VITE_API_URL` se incrusta en el build: es la URL pública del backend.
+- `VITE_API_URL` se incrusta en el build: con nginx como proxy conviene dejarlo en `http://localhost:5173` (mismo origen, sin CORS).
 
 ## Integración y despliegue continuo
 
@@ -245,6 +285,7 @@ El static website devuelve **status 404** en `/login`, `/tienda/...` (aunque el 
 | [Migraciones de base de datos](docs/migraciones.md) | Orden, procedimientos, backup verificable, rollback, limitaciones `ddl-auto`. |
 | [Despliegue en Azure](docs/despliegue-azure.md) | Variables, secretos, aprovisionamiento maestro, verificación E2E, limitaciones. |
 | [Informe final del proyecto](docs/informe-final.md) | Arquitectura, contenedores, CI/CD, resultados, retos, conclusiones y anexos. |
+| [Presentación](presentacion/diapositivas.md) | Diapositivas de la exposición (Marp) y [guion con tiempos](presentacion/guion-exposicion.md). |
 | [Guía de contribución](CONTRIBUTING.md) | Ramas, commits, issues, PRs. |
 | [Laboratorios](laboratorios/README.md) | Índice de informes de laboratorio del curso. |
 | [Frontend React](frontend-react/README.md) | Scripts, variables (`VITE_API_URL`), build, tests, Docker/nginx, despliegue Azure. |
