@@ -34,6 +34,7 @@ public class SecurityConfig {
 
     public SecurityConfig(TokenFiltro tokenFiltro,
             @Value("${app.cors.origins}") String origenes) {
+        System.out.println(">>> SecurityConfig instantiated - TokenFiltro: " + tokenFiltro + ", origins: " + origenes);
         this.tokenFiltro = tokenFiltro;
         this.origenesPermitidos = Arrays.stream(origenes.split(","))
                 .map(String::trim)

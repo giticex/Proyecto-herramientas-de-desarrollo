@@ -28,6 +28,7 @@ public class TokenService {
 
     public TokenService(@Value("${app.token.secreto}") String secreto,
             @Value("${app.token.expiracion-minutos:120}") long expiracionMinutos) {
+        System.out.println(">>> TokenService instantiated - secreto length: " + (secreto != null ? secreto.length() : "null") + ", expiracionMinutos: " + expiracionMinutos);
         this.secreto = secreto.getBytes(StandardCharsets.UTF_8);
         this.expiracionMinutos = expiracionMinutos;
     }
