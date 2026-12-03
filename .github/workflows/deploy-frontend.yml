@@ -101,10 +101,14 @@ jobs:
               --connection-string "$AZURE_STORAGE_CONNECTION_STRING" \
               --overwrite --only-show-errors \
               --content-cache-control "public, max-age=31536000, immutable"
-            az storage blob upload-batch -d '$web' -s dist \
-              --connection-string "$AZURE_STORAGE_CONNECTION_STRING" \
-              --overwrite --only-show-errors --exclude "assets/*" \
-              --content-cache-control "no-cache"
+            # Subir archivos de raíz (index.html, version.json, etc.) excluyendo assets/
+            for f in dist/*; do
+              [ -f "$f" ] || continue
+              az storage blob upload -c '$web' -f "$f" -n "$(basename "$f")" \
+                --connection-string "$AZURE_STORAGE_CONNECTION_STRING" \
+                --overwrite --only-show-errors \
+                --content-cache-control "no-cache"
+            done
             az storage blob update -c '$web' -n index.html \
               --connection-string "$AZURE_STORAGE_CONNECTION_STRING" \
               --content-cache-control "no-cache" --content-type "text/html"
