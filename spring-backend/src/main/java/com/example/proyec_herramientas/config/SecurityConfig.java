@@ -29,16 +29,11 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    static {
-        System.out.println(">>> SecurityConfig CLASS LOADED");
-    }
-
     private final TokenFiltro tokenFiltro;
     private final List<String> origenesPermitidos;
 
     public SecurityConfig(TokenFiltro tokenFiltro,
             @Value("${app.cors.origins}") String origenes) {
-        System.out.println(">>> SecurityConfig instantiated - TokenFiltro: " + tokenFiltro + ", origins: " + origenes);
         this.tokenFiltro = tokenFiltro;
         this.origenesPermitidos = Arrays.stream(origenes.split(","))
                 .map(String::trim)

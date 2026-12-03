@@ -20,10 +20,6 @@ import java.util.Base64;
 @Service
 public class TokenService {
 
-    static {
-        System.out.println(">>> TokenService CLASS LOADED");
-    }
-
     private static final String ALGORITMO = "HmacSHA256";
     private static final String SEPARADOR = ".";
 
@@ -32,7 +28,6 @@ public class TokenService {
 
     public TokenService(@Value("${app.token.secreto}") String secreto,
             @Value("${app.token.expiracion-minutos:120}") long expiracionMinutos) {
-        System.out.println(">>> TokenService instantiated - secreto length: " + (secreto != null ? secreto.length() : "null") + ", expiracionMinutos: " + expiracionMinutos);
         this.secreto = secreto.getBytes(StandardCharsets.UTF_8);
         this.expiracionMinutos = expiracionMinutos;
     }
