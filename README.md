@@ -116,13 +116,13 @@ npm run dev
 | Backend apuntando al MySQL de Docker | `DB_PORT=3307 ./mvnw -B verify` | Contenedor `mysql` activo |
 | Frontend lint | `cd frontend-react && npm run lint` | `npm ci` |
 | Frontend build | `npm run build` | `npm ci` |
-| Tests unitarios frontend | `node --test test` | Verificar que funciona antes de documentarlo |
+| Tests unitarios frontend | `node --test "test/*.test.js"` | `npm ci` |
 
 **Notas:**
 
 - Las pruebas de backend usan `application-test.properties`, recrean tablas (`ddl-auto=none` + scripts en `src/test/resources/db/`) y **nunca** deben apuntar a la base de desarrollo.
 - `DB_TEST_NAME` permite cambiar el nombre de la base de pruebas.
-- Los tests de `frontend-react/test/` usan `node:test`, pero **no hay script npm**; el comando anterior debe ejecutarse manualmente para verificar.
+- Los tests de `frontend-react/test/` usan `node:test` (Node 22+). El glob `test/*.test.js` evita el problema de directorio como módulo en Node 24.
 
 ## Variables de entorno
 
@@ -151,16 +151,71 @@ npm run dev
 
 | Workflow | Se dispara en | Qué hace |
 |---|---|---|
-| `ci.yml` | push a `main`, `develop`, `SCRUM-*`; PR a `main`, `develop`, `release/*` | Backend `./mvnw -B verify` con MySQL 8; frontend `npm ci`, `npm run lint`, `npm run build` |
-| `deploy-backend.yml` | push a `release/*` y `main` con cambios en `spring-backend/**`; manual | Pruebas → Azure App Service |
-| `deploy-frontend.yml` | push a `release/*` y `main` con cambios en `frontend-react/**`; manual | Pruebas/lint/build → Azure Storage `$web` |
+| `ci.yml` | push a `main`, `develop`, `SCRUM-*`; PR a `main`, `develop`, `release/*` | Backend `./mvnw -B verify` con MySQL 8; frontend `npm ci`, `npm run lint`, `node --test "test/*.test.js"`, `npm run build` |
+| `deploy-backend.yml` | push a `develop`, `release/*` y `main` con cambios en `spring-backend/**`; manual | Pruebas → prepara JAR con nombre fijo y artefacto con SHA → Azure App Service |
+| `deploy-frontend.yml` | push a `develop`, `release/*` y `main` con cambios en `frontend-react/**`; manual | Pruebas/lint/build → escribe `version.json` con SHA → Azure Storage `$web` con cache-control |
 
 **Secretos y variables (solo nombres):**
 
-- `AZURE_WEBAPP_NAME` (variable de repositorio).
-- `AZURE_WEBAPP_PUBLISH_PROFILE` (secreto).
-- `AZURE_STORAGE_CONNECTION_STRING` (secreto).
-- No inventar URLs de Azure: el repo no las contiene.
+- `AZURE_WEBAPP_NAME` (variable de repositorio): `app-proyecto-scr41ad`
+- `AZURE_WEBAPP_PUBLISH_PROFILE` (secreto): XML del publish profile de App Service.
+- `AZURE_STORAGE_CONNECTION_STRING` (secreto): connection string de `stproyscr41ad`.
+- `VITE_API_URL` (variable de repositorio): `https://app-proyecto-scr41ad.azurewebsites.net` (debe empezar por `https://` y no terminar en `/`).
+
+> ⚠️ **Cada merge a `develop` despliega automáticamente a producción** (backend y frontend). El PR a `develop` es la última barrera: CI debe estar verde y los secretos/variables deben existir.
+
+### Trazabilidad del despliegue
+
+- **Backend:** el artefacto se sube como `backend-jar-<SHA>` (p.ej. `backend-jar-a1b2c3d`). En App Service se despliega `app.jar`.
+- **Frontend:** el build incluye `dist/version.json` con `{ commit, ref, builtAt }`. El sitio público sirve este archivo en `/version.json` para verificar qué commit está corriendo.
+- **Cache-control en Storage:**
+  - `assets/*` → `public, max-age=31536000, immutable` (inmutables, 1 año).
+  - `index.html`, `version.json` y resto → `no-cache` (siempre revalidar).
+
+### Verificación end-to-end tras el merge a `develop`
+
+```bash
+API=https://app-proyecto-scr41ad.azurewebsites.net
+WEB=https://stproyscr41ad.z47.web.core.windows.net
+SHA=$(git rev-parse origin/develop)
+
+curl -s -o /dev/null -w "%{http_code}\n" "$WEB/"                  # 200
+curl -s "$WEB/version.json"                                       # commit == $SHA
+curl -s -o /dev/null -w "%{http_code}\n" "$API/roles"             # 200
+curl -s -o /dev/null -w "%{http_code}\n" -X POST "$API/api/solicitudes" \
+  -H "Content-Type: application/json" -d '{}'                     # 400 (validación), NO 401
+curl -s -i -X OPTIONS "$API/api/auth/login" \
+  -H "Origin: $WEB" -H "Access-Control-Request-Method: POST" | head -1   # 200
+```
+
+- `version.json` debe traer el SHA del merge (trazabilidad real).
+- `POST /api/solicitudes` pasa de **401** a **400** → el jar desplegado ya incluye la feature `b6da062`.
+- El bundle nuevo (hash distinto del anterior) contiene la feature de solicitudes.
+- `/roles` sigue devolviendo los datos de MySQL (conexión intacta).
+- Preflight CORS devuelve `Access-Control-Allow-Origin` con el origen correcto.
+
+### Sincronizar `main` (tras E2E verde)
+
+`main` es ancestro directo de `develop` (fast-forward sin conflictos):
+
+```bash
+git checkout main
+git merge --ff-only origin/develop
+git push origin main
+```
+
+Con eso los workflows quedan registrados en la rama por defecto y aparece **Run workflow** (`workflow_dispatch`).
+
+### Etiquetar versión
+
+```bash
+git tag -a v0.1.2 -m "primer deploy verificado por Actions"
+git push origin v0.1.2
+```
+
+### Limitación conocida: rutas profundas en Storage static website
+
+El static website devuelve **status 404** en `/login`, `/tienda/...` (aunque el body es `index.html`, así que el SPA pinta bien). No se arregla con configuración de Storage; requiere Front Door/CDN o volver a Static Web Apps. Se documenta como limitación conocida, no bloquea el deploy.
 
 ## Documentación adicional
 

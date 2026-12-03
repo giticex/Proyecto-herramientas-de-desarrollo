@@ -2,7 +2,7 @@ name: Deploy frontend (Azure Storage static website)
 
 on:
   push:
-    branches: ['release/*', main]
+    branches: [develop, 'release/*', main]
     paths:
       - 'frontend-react/**'
       - '.github/workflows/deploy-frontend.yml'
@@ -51,13 +51,18 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: npm run build
 
+      - name: Escribir versión desplegada
+        run: |
+          node -e "const fs=require('fs');fs.writeFileSync('dist/version.json',JSON.stringify({commit:process.env.GITHUB_SHA,ref:process.env.GITHUB_REF_NAME,builtAt:new Date().toISOString()},null,2))"
+          test -f dist/version.json
+
       - name: Verificar build
         run: test -f dist/index.html && test -d dist/assets
 
       - name: Subir dist verificado
         uses: actions/upload-artifact@v4
         with:
-          name: frontend-dist
+          name: frontend-dist-${{ github.sha }}
           path: frontend-react/dist
           retention-days: 3
           if-no-files-found: error
@@ -76,7 +81,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: frontend-dist
+          name: frontend-dist-${{ github.sha }}
           path: dist
 
       # Static Web Apps no esta disponible en esta suscripcion (politica de
@@ -86,7 +91,18 @@ jobs:
         with:
           azcliversion: latest
           inlineScript: |
+            set -euo pipefail
             az storage blob delete-batch -s '$web' \
               --connection-string "$AZURE_STORAGE_CONNECTION_STRING" --only-show-errors
+            az storage blob upload-batch -d '$web' -s dist/assets \
+              --destination-path assets \
+              --connection-string "$AZURE_STORAGE_CONNECTION_STRING" \
+              --overwrite --only-show-errors \
+              --content-cache-control "public, max-age=31536000, immutable"
             az storage blob upload-batch -d '$web' -s dist \
-              --connection-string "$AZURE_STORAGE_CONNECTION_STRING" --overwrite --only-show-errors
+              --connection-string "$AZURE_STORAGE_CONNECTION_STRING" \
+              --overwrite --only-show-errors --exclude-path "assets/*" \
+              --content-cache-control "no-cache"
+            az storage blob update -c '$web' -n index.html \
+              --connection-string "$AZURE_STORAGE_CONNECTION_STRING" \
+              --content-cache-control "no-cache" --content-type "text/html"

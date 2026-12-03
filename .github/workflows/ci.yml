@@ -83,6 +83,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Pruebas unitarias
+        run: node --test "test/*.test.js"
+
       - name: Build
         run: npm run build
 
