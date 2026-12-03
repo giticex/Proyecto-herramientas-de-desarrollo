@@ -9,3 +9,16 @@ import { apiClient } from '../api/client';
 export async function loginApi(usuario, clave) {
   return apiClient.post('/auth/login', { usuario, clave });
 }
+
+// POST /auth/registro-cliente. Crea la cuenta del comprador y devuelve
+// { token, rol: 'CLIENTE', idCliente, nombre, apellido, correo }.
+// Si el correo ya existe, apiClient lanza un error con status 409.
+export async function registroClienteApi({ nombre, apellido, correo, contrasena, telefono }) {
+  return apiClient.post('/auth/registro-cliente', {
+    nombre,
+    apellido,
+    correo,
+    contrasena,
+    telefono,
+  });
+}
