@@ -162,7 +162,7 @@ npm run dev
 - `AZURE_STORAGE_CONNECTION_STRING` (secreto): connection string de `stproyscr41ad`.
 - `VITE_API_URL` (variable de repositorio): `https://app-proyecto-scr41ad.azurewebsites.net` (debe empezar por `https://` y no terminar en `/`).
 
-> ⚠️ **Cada merge a `develop` despliega automáticamente a producción** (backend y frontend). El PR a `develop` es la última barrera: CI debe estar verde y los secretos/variables deben existir.
+> ⚠️ **Cada merge a `develop` despliega automáticamente a producción** (backend en App Service y frontend en Storage static website). El PR a `develop` es la última barrera: CI debe estar verde y los secretos/variables deben existir. Ver [Despliegue en Azure](docs/despliegue-azure.md#despliegue-y-verificación-comandos) para la verificación E2E completa.
 
 ### Trazabilidad del despliegue
 
@@ -179,24 +179,41 @@ API=https://app-proyecto-scr41ad.azurewebsites.net
 WEB=https://stproyscr41ad.z47.web.core.windows.net
 SHA=$(git rev-parse origin/develop)
 
+# 1. Frontend sirve index.html
 curl -s -o /dev/null -w "%{http_code}\n" "$WEB/"                  # 200
-curl -s "$WEB/version.json"                                       # commit == $SHA
-curl -s -o /dev/null -w "%{http_code}\n" "$API/roles"             # 200
+
+# 2. version.json coincide con el SHA del merge (trazabilidad real)
+curl -s "$WEB/version.json"                                       # { "commit": "<SHA>", ... }
+
+# 3. Backend health y conexión BD
+curl -s -o /dev/null -w "%{http_code}\n" "$API/actuator/health"  # 200
+curl -s -o /dev/null -w "%{http_code}\n" "$API/roles"             # 200 (datos MySQL)
+
+# 4. Endpoint público de solicitudes: 400 (validación), NO 401
 curl -s -o /dev/null -w "%{http_code}\n" -X POST "$API/api/solicitudes" \
-  -H "Content-Type: application/json" -d '{}'                     # 400 (validación), NO 401
+  -H "Content-Type: application/json" -d '{}'                     # 400
+
+# 5. Endpoint maestro (bandeja SUPER_ADMIN): 401 sin token
+curl -s -o /dev/null -w "%{http_code}\n" "$API/api/solicitudes/maestro"  # 401
+
+# 6. CORS preflight desde el origen del frontend
 curl -s -i -X OPTIONS "$API/api/auth/login" \
-  -H "Origin: $WEB" -H "Access-Control-Request-Method: POST" | head -1   # 200
+  -H "Origin: $WEB" -H "Access-Control-Request-Method: POST" | head -1  # 200
 ```
 
-- `version.json` debe traer el SHA del merge (trazabilidad real).
-- `POST /api/solicitudes` pasa de **401** a **400** → el jar desplegado ya incluye la feature `b6da062`.
-- El bundle nuevo (hash distinto del anterior) contiene la feature de solicitudes.
-- `/roles` sigue devolviendo los datos de MySQL (conexión intacta).
-- Preflight CORS devuelve `Access-Control-Allow-Origin` con el origen correcto.
+**Criterios de éxito:**
+- Todos los códigos HTTP coinciden.
+- `version.json` trae el SHA exacto del merge (trazabilidad real).
+- `POST /api/solicitudes` devuelve **400** → el JAR desplegado incluye la feature de solicitudes públicas (commit `b6da062`).
+- `GET /api/solicitudes/maestro` devuelve **401** → protegido por rol `SUPER_ADMIN`.
+- `/roles` y `/actuator/health` devuelven 200 → conexión MySQL intacta.
+- Preflight CORS incluye `Access-Control-Allow-Origin: <origen-frontend>`.
+
+Ver guía completa en [Despliegue en Azure → Verificación end-to-end](docs/despliegue-azure.md#despliegue-y-verificación-comandos).
 
 ### Sincronizar `main` (tras E2E verde)
 
-`main` es ancestro directo de `develop` (fast-forward sin conflictos):
+`main` es ancestro directo de `develop` (fast-forward sin conflictos). Hazlo **solo después de que la verificación E2E sea exitosa**:
 
 ```bash
 git checkout main
@@ -204,7 +221,7 @@ git merge --ff-only origin/develop
 git push origin main
 ```
 
-Con eso los workflows quedan registrados en la rama por defecto y aparece **Run workflow** (`workflow_dispatch`).
+Con eso los workflows quedan registrados en la rama por defecto y aparece **Run workflow** (`workflow_dispatch`) en la UI de Actions.
 
 ### Etiquetar versión
 
@@ -221,6 +238,8 @@ El static website devuelve **status 404** en `/login`, `/tienda/...` (aunque el 
 
 - [Facturación por tienda](docs/facturacion-por-tienda.md)
 - [Solicitud y activación de tienda](docs/solicitudes-activacion-tienda.md)
+- [Migraciones de base de datos](docs/migraciones.md)
+- [Despliegue en Azure](docs/despliegue-azure.md)
 - [Guía de contribución](CONTRIBUTING.md)
 - [Laboratorios](laboratorios/README.md)
 
@@ -291,11 +310,11 @@ Jira e Issues, como está.
 | Boletas | `GET /boleta/{id}/pdf`, `GET /factura/{id}/pdf` | PDF | `ADMIN` |
 | Dashboard | `GET /api/dashboard/resumen` | Resumen | `ADMIN` |
 | Facturación | `GET/PUT /api/facturacion/emisor` | Emisor por tienda | `ADMIN` |
-| Solicitudes | `POST /api/solicitudes` | Crear solicitud | Público |
-| Solicitudes | `GET /api/solicitudes/mia` | Mi solicitud | `SOLICITANTE` |
-| Solicitudes | `POST /api/solicitudes/mia/respuesta` | Responder | `SOLICITANTE` |
-| Solicitudes | `GET /api/solicitudes/maestro` | Bandeja | `SUPER_ADMIN` |
-| Solicitudes | `PUT /api/solicitudes/maestro/{id}` | Aprobar/rechazar | `SUPER_ADMIN` |
+| Solicitudes | `POST /api/solicitudes` | Crear solicitud (registro de negocio) | Público |
+| Solicitudes | `GET /api/solicitudes/mia` | Mi solicitud (estado + responder) | `SOLICITANTE` |
+| Solicitudes | `POST /api/solicitudes/mia/respuesta` | Responder a requerimiento del maestro | `SOLICITANTE` |
+| Solicitudes | `GET /api/solicitudes/maestro` | Bandeja de solicitudes (lista) | `SUPER_ADMIN` |
+| Solicitudes | `PUT /api/solicitudes/maestro/{id}` | Aprobar / rechazar solicitud | `SUPER_ADMIN` |
 | Clientes | `GET /clientes` | Listado | `ADMIN` |
 | Roles | `GET /roles` | Catálogo de roles | `ADMIN` |
 
