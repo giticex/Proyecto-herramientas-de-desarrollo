@@ -56,6 +56,11 @@ docker-compose.yml  MySQL, backend y frontend en contenedores
 ## Puesta en marcha con Docker
 
 ```bash
+# 1. Copiar el archivo de ejemplo de variables de entorno
+cp .env.example .env   # Linux/macOS
+# copy .env.example .env   # Windows
+
+# 2. Levantar los contenedores
 docker compose up --build
 ```
 
@@ -63,6 +68,8 @@ docker compose up --build
 |---|---|---|
 | Frontend | http://localhost:5173 | nginx sirviendo el build; usa `VITE_API_URL` |
 | Backend | http://localhost:8080 | Spring Boot |
+| Backend Health | http://localhost:8080/actuator/health | Healthcheck (Spring Actuator) |
+| Frontend Health | http://localhost:5173/healthz | Healthcheck (nginx) |
 | MySQL | `localhost:3307` | usuario `root`, contraseña `DB_PASSWORD` (por defecto `root`) |
 
 **Advertencias obligatorias:**
@@ -70,6 +77,14 @@ docker compose up --build
 - El esquema se carga **solo la primera vez** que se crea el volumen; si ya existe, hay que aplicar migraciones a mano.
 - `script_mysql.sql` hace `DROP TABLE`: **no ejecutarlo sobre una base con datos**.
 - Para reiniciar desde cero: `docker compose down -v` (borra datos).
+
+### Verificar estado de salud de los contenedores
+
+```bash
+docker compose ps          # muestra columna STATUS con healthy/unhealthy
+curl -fsS http://localhost:8080/actuator/health
+curl -fsS http://localhost:5173/healthz
+```
 
 ## Puesta en marcha sin Docker
 
