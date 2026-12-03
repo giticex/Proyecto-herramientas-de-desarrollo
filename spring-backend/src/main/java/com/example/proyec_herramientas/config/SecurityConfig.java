@@ -69,6 +69,7 @@ public class SecurityConfig {
                         .requestMatchers("/productos/**", "/clientes/**", "/ventas/**",
                                 "/historial", "/historial/**", "/boletas", "/boletas/**",
                                 "/boleta/**", "/factura/**", "/tiendas/**").hasRole("ADMIN")
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .anyRequest().hasAnyRole("ADMIN", "CLIENTE"))
                 .exceptionHandling(excepciones -> excepciones
                         .authenticationEntryPoint((peticion, respuesta, error) ->
