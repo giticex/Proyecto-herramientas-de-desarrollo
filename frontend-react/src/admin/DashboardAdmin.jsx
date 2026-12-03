@@ -5,6 +5,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -12,6 +13,7 @@ import {
 } from 'recharts';
 import { obtenerResumenDashboard } from '../api/dashboardApi';
 import { useStore } from '../store/store';
+import { useSesion } from '../auth/sesionStore';
 import PanelLayout from './PanelLayout';
 import './DashboardAdmin.css';
 
@@ -26,12 +28,13 @@ function recortar(texto, maximo = 18) {
   return texto.length > maximo ? `${texto.slice(0, maximo - 1)}…` : texto;
 }
 
-function TarjetaKpi({ icono, etiqueta, valor, detalle, acento }) {
+function TarjetaKpi({ icono, etiqueta, valor, detalle, contexto }) {
   return (
-    <article className={`dash-kpi${acento ? ' acento' : ''}`}>
+    <article className="dash-kpi">
       <div className="dash-kpi-cabecera">
         <span className="dash-kpi-icono" aria-hidden="true">{icono}</span>
         <span className="dash-kpi-etiqueta">{etiqueta}</span>
+        {contexto && <span className="dash-kpi-badge">{contexto}</span>}
       </div>
       <p className="dash-kpi-valor">{valor}</p>
       <p className="dash-kpi-detalle">{detalle}</p>
@@ -45,6 +48,7 @@ function mensajeError(problema) {
 
 export default function DashboardAdmin() {
   const colorPrimario = useStore((estado) => estado.tienda.colorPrimario);
+  const tienda = useSesion((estado) => estado.tienda);
   const [datos, setDatos] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
@@ -74,7 +78,11 @@ export default function DashboardAdmin() {
       <main className="page">
         <header className="head top">
           <div>
-            <h1>Dashboard.</h1>
+            {tienda?.nombre && <p className="dash-tienda">{tienda.nombre}</p>}
+            <div className="dash-titulo">
+              <h1>Dashboard.</h1>
+              <span className="dash-rol-badge">Panel de Administración</span>
+            </div>
             <p>Cómo va tu tienda hoy y qué productos se mueven más.</p>
           </div>
           <button className="btn ghost" type="button" onClick={cargar} disabled={cargando}>
@@ -98,25 +106,27 @@ export default function DashboardAdmin() {
               <TarjetaKpi
                 icono={<TrendingUp size={20} />}
                 etiqueta="Ventas de hoy"
+                contexto="Hoy"
                 valor={dinero.format(datos.ventasHoy)}
                 detalle="Total facturado en el día"
               />
               <TarjetaKpi
                 icono={<Banknote size={20} />}
                 etiqueta="Ingresos del mes"
+                contexto="Mes actual"
                 valor={dinero.format(datos.ingresosMes)}
                 detalle="Acumulado del mes en curso"
               />
               <TarjetaKpi
                 icono={<Crown size={20} />}
                 etiqueta="Producto estrella"
+                contexto="Top ventas"
                 valor={masVendido ? masVendido.nombre : 'Sin ventas'}
                 detalle={
                   masVendido
                     ? `${entero.format(masVendido.cantidad)} unidades vendidas`
                     : 'Aún no hay productos vendidos'
                 }
-                acento
               />
             </section>
 
@@ -140,11 +150,12 @@ export default function DashboardAdmin() {
 
               {topProductos.length > 0 && (
                 <div className="dash-grafico">
-                  <ResponsiveContainer width="100%" height={320}>
+                  <ResponsiveContainer width="100%" height={340}>
                     <BarChart
                       data={topProductos}
                       layout="vertical"
-                      margin={{ top: 8, right: 24, bottom: 8, left: 8 }}
+                      margin={{ top: 8, right: 56, bottom: 24, left: 8 }}
+                      barCategoryGap="22%"
                     >
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e5e5ea" />
                       <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: '#6e6e73' }} />
@@ -158,7 +169,7 @@ export default function DashboardAdmin() {
                       <Tooltip
                         cursor={{ fill: 'rgba(0, 0, 0, 0.04)' }}
                         formatter={(valor, nombre) => [
-                          nombre === 'cantidad' ? `${entero.format(valor)} u.` : dinero.format(valor),
+                          nombre === 'cantidad' ? `${entero.format(valor)} uds.` : dinero.format(valor),
                           nombre === 'cantidad' ? 'Unidades' : 'Importe',
                         ]}
                         labelStyle={{ color: '#1d1d1f', fontWeight: 500 }}
@@ -169,7 +180,7 @@ export default function DashboardAdmin() {
                           boxShadow: '0 8px 24px rgba(0, 0, 0, 0.08)',
                         }}
                       />
-                      <Bar dataKey="cantidad" name="cantidad" radius={[0, 6, 6, 0]} maxBarSize={28}>
+                      <Bar dataKey="cantidad" name="cantidad" radius={[0, 6, 6, 0]} maxBarSize={26}>
                         {topProductos.map((producto, indice) => (
                           <Cell
                             key={producto.idProducto}
@@ -177,6 +188,13 @@ export default function DashboardAdmin() {
                             fillOpacity={1 - indice * 0.12}
                           />
                         ))}
+                        <LabelList
+                          dataKey="cantidad"
+                          position="right"
+                          offset={8}
+                          className="dash-barra-valor"
+                          formatter={(valor) => `${entero.format(valor)} uds.`}
+                        />
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>

@@ -44,6 +44,13 @@ export default function RutaProtegida({ roles = ['ADMIN', 'VENDEDOR'] }) {
     return <Navigate to="/admin/pos" replace />;
   }
 
+  // Segregación de funciones: el ADMIN no opera el punto de venta. Si escribe
+  // /admin/pos (o cualquier vista solo de vendedor) por URL directa, vuelve a
+  // su dashboard en lugar de ver un error o una pantalla vacía.
+  if (rol === 'ADMIN') {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   return (
     <main className="page narrow">
       <header className="head">

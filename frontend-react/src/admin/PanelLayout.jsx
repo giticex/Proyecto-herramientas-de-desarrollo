@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useStore } from '../store/store';
 import { useClienteStore } from '../tienda/clienteStore';
+import { useSesion } from '../auth/sesionStore';
 import PlantillaTienda from '../components/PlantillaTienda';
 import PanelNavLinks from './PanelNavLinks';
 import './PanelLayout.css';
@@ -13,6 +14,7 @@ export default function PanelLayout({ children }) {
   const getTienda = useStore((estado) => estado.getTienda);
   const tienda = useStore((estado) => estado.tienda);
   const cliente = useClienteStore((estado) => estado.cliente);
+  const rol = useSesion((estado) => estado.rol);
 
   useEffect(() => {
     getTienda();
@@ -25,6 +27,8 @@ export default function PanelLayout({ children }) {
   }
 
   const inicial = (tienda.nombre || '?').charAt(0).toUpperCase();
+  const esAdmin = rol === 'ADMIN';
+  const etiquetaRol = esAdmin ? 'Panel de Administración' : 'Panel de Vendedor';
 
   return (
     <PlantillaTienda sinNav>
@@ -36,6 +40,7 @@ export default function PanelLayout({ children }) {
               : <span className="panel-sidebar-logo inicial" aria-hidden="true">{inicial}</span>}
             <span className="panel-sidebar-nombre">{tienda.nombre}</span>
           </div>
+          <span className={`panel-rol-badge${esAdmin ? ' admin' : ''}`}>{etiquetaRol}</span>
           <PanelNavLinks />
         </aside>
 

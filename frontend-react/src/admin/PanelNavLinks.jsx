@@ -2,15 +2,16 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, LogOut, Package, Palette, Receipt, Scale, ScanBarcode, Settings, Users, Wallet } from 'lucide-react';
 import { useSesion } from '../auth/sesionStore';
 
-// Navegación del panel de administrador. Vive dentro de la barra lateral
-// derecha (ver PanelLayout) y no en la cabecera superior. Cada opción se
-// muestra según el rol: el catálogo es solo ADMIN; POS y ventas son para
-// ADMIN y VENDEDOR, así el vendedor aterriza directo en su trabajo.
+// Navegación del panel. Vive en la barra lateral (ver PanelLayout).
+// Segregación de funciones: "Punto de venta" es una tarea operativa que
+// solo ven VENDEDOR/CAJERO. Un ADMIN no debe operar caja, así que el enlace
+// se oculta por completo para su rol (y la ruta se bloquea en el router).
 export default function PanelNavLinks() {
   const rol = useSesion((estado) => estado.rol);
   const logout = useSesion((estado) => estado.logout);
   const navigate = useNavigate();
   const esAdmin = rol === 'ADMIN';
+  const puedeVender = rol === 'VENDEDOR' || rol === 'CAJERO';
 
   function salir() {
     logout();
@@ -25,10 +26,12 @@ export default function PanelNavLinks() {
           Dashboard
         </NavLink>
       )}
-      <NavLink to="/admin/pos" className="panel-menu-link">
-        <ScanBarcode size={18} aria-hidden="true" />
-        Punto de venta
-      </NavLink>
+      {puedeVender && (
+        <NavLink to="/admin/pos" className="panel-menu-link">
+          <ScanBarcode size={18} aria-hidden="true" />
+          Punto de venta
+        </NavLink>
+      )}
       {esAdmin && (
         <NavLink to="/admin/marca" className="panel-menu-link">
           <Palette size={18} aria-hidden="true" />
@@ -63,7 +66,7 @@ export default function PanelNavLinks() {
           Corte de caja
         </NavLink>
       )}
-      <NavLink to="/admin/creditos" className="panel-menu-link creditos">
+      <NavLink to="/admin/creditos" className="panel-menu-link">
         <Wallet size={18} aria-hidden="true" />
         Créditos
       </NavLink>

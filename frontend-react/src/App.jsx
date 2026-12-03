@@ -24,6 +24,7 @@ import PortalCliente from './portal/PortalCliente';
 import RutaPortalCliente from './portal/RutaPortalCliente';
 import SuperAdminPanel from './superadmin/SuperAdminPanel';
 import { useClienteStore } from './tienda/clienteStore';
+import { useSesion } from './auth/sesionStore';
 
 
 function PaginaNoEncontrada() {
@@ -45,6 +46,37 @@ function BloqueoCliente() {
     return <Navigate to="/portal-cliente" replace />;
   }
   return <PaginaNoEncontrada />;
+}
+
+// /dashboard es el alias histórico del resumen del panel. Redirige según el
+// rol para que la guarda del POS pueda mandar al ADMIN aquí sin caer en 404.
+function AliasDashboard() {
+  const cliente = useClienteStore((estado) => estado.cliente);
+  const token = useSesion((estado) => estado.token);
+  const rol = useSesion((estado) => estado.rol);
+
+  if (cliente?.rol === 'CLIENTE') return <Navigate to="/portal-cliente" replace />;
+  if (!token) return <Navigate to="/admin/login" replace />;
+  if (rol === 'ADMIN') return <Navigate to="/admin" replace />;
+  if (rol === 'VENDEDOR' || rol === 'CAJERO') return <Navigate to="/admin/pos" replace />;
+  return <Navigate to="/admin/login" replace />;
+}
+
+// /punto-de-venta es un alias antiguo del POS. El ADMIN no debe poder abrirlo
+// ni escribiendo la URL: se le devuelve a /dashboard. Un CLIENTE vuelve a su
+// portal y, si no hay sesión de personal, se pide login.
+function PuntoDeVentaGuard() {
+  const cliente = useClienteStore((estado) => estado.cliente);
+  const token = useSesion((estado) => estado.token);
+  const rol = useSesion((estado) => estado.rol);
+
+  if (cliente?.rol === 'CLIENTE') return <Navigate to="/portal-cliente" replace />;
+  if (!token) return <Navigate to="/admin/login" replace />;
+  if (rol === 'ADMIN' || rol === 'SUPER_ADMIN' || rol === 'SUPERADMIN') {
+    return <Navigate to="/dashboard" replace />;
+  }
+  if (rol !== 'VENDEDOR' && rol !== 'CAJERO') return <Navigate to="/dashboard" replace />;
+  return <Navigate to="/admin/pos" replace />;
 }
 
 // /tienda sin slug: el comprador va a su portal y el visitante al catálogo.
@@ -100,17 +132,21 @@ export default function App() {
           <Route path="/admin/configuracion" element={<ConfiguracionPanel />} />
           <Route path="/admin/arqueo" element={<ArqueoCajaPanel />} />
         </Route>
-        {/* Operación de tienda: ADMIN y VENDEDOR. */}
-        <Route element={<RutaProtegida roles={['ADMIN', 'VENDEDOR']} />}>
+        {/* Operación de tienda: ADMIN y VENDEDOR. El historial y los créditos
+            son de consulta/gestión; el POS queda restringido a VENDEDOR/CAJERO
+            (segregación de funciones: el ADMIN no opera caja). */}
+        <Route element={<RutaProtegida roles={['ADMIN', 'VENDEDOR', 'CAJERO']} />}>
           <Route path="/admin/ventas" element={<HistorialVentas />} />
           <Route path="/admin/creditos" element={<GestionCreditos />} />
+        </Route>
+        <Route element={<RutaProtegida roles={['VENDEDOR', 'CAJERO']} />}>
           <Route path="/admin/pos" element={<PuntoDeVenta />} />
         </Route>
 
         {/* Rutas internas antiguas que un CLIENTE no debe poder abrir. */}
-        <Route path="/dashboard" element={<BloqueoCliente />} />
+        <Route path="/dashboard" element={<AliasDashboard />} />
         <Route path="/productos" element={<BloqueoCliente />} />
-        <Route path="/punto-de-venta" element={<BloqueoCliente />} />
+        <Route path="/punto-de-venta" element={<PuntoDeVentaGuard />} />
         <Route path="/marca" element={<BloqueoCliente />} />
 
         <Route path="*" element={<PaginaNoEncontrada />} />
