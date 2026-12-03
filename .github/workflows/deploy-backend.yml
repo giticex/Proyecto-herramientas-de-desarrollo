@@ -2,7 +2,7 @@ name: Deploy backend (Azure App Service)
 
 on:
   push:
-    branches: ['release/*', main]
+    branches: [develop, 'release/*', main]
     paths:
       - 'spring-backend/**'
       - '.github/workflows/deploy-backend.yml'
@@ -56,12 +56,16 @@ jobs:
         run: chmod +x mvnw && ./mvnw -B verify
 
       - name: Preparar jar con nombre fijo
-        run: cp target/proyec_herramientas-0.0.1-SNAPSHOT.jar target/app.jar
+        run: |
+          JAR=$(find target -maxdepth 1 -name '*.jar' ! -name 'app.jar' | head -n1)
+          test -n "$JAR" || { echo "::error::No se generó ningún jar"; exit 1; }
+          cp "$JAR" target/app.jar
+          echo "Jar desplegado: $JAR ($(git rev-parse --short HEAD))"
 
       - name: Subir jar verificado
         uses: actions/upload-artifact@v4
         with:
-          name: backend-jar
+          name: backend-jar-${{ github.sha }}
           path: spring-backend/target/app.jar
           retention-days: 3
           if-no-files-found: error
@@ -90,7 +94,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: backend-jar
+          name: backend-jar-${{ github.sha }}
           path: deploy
 
       - name: Desplegar en App Service
