@@ -260,7 +260,7 @@ Jira e Issues, como está.
 | `/admin/ventas` | Historial de ventas | `ADMIN` |
 | `/admin/facturacion` | Emisor y series | `ADMIN` |
 | `/tienda/:slug` | Catálogo público | Público |
-| `/tienda/:slug/login` | Login de comprador | Público |
+| `/tienda/:slug/login` | Login y registro de comprador | Público |
 | `/tienda/:slug/carrito` | Carrito | Público |
 | `/tienda/:slug/checkout` | Checkout | `CLIENTE` |
 | `/tienda/:slug/confirmacion` | Confirmación | `CLIENTE` |
