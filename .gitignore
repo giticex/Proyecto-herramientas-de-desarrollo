@@ -17,3 +17,14 @@ dist/
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+# Logs
+*.log
+
+# Backups SQL
+backup-*.sql
+
+# Archivos varios
+docs.txt
+spring-backend/deploy.zip
+frontend-react/files.txt
