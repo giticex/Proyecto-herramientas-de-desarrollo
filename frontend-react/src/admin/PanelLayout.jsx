@@ -48,6 +48,7 @@ export default function PanelLayout() {
               <Menu size={18} aria-hidden="true" /> Menú
             </button>
           </div>
+          <span className="panel-rol-badge" title="Rol con el que iniciaste sesión">Panel de Administración</span>
           <PanelNavLinks abierto={abierto} cerrar={() => setAbierto(false)} />
         </aside>
         <div className="panel-contenido">
