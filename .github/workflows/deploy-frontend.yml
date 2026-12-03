@@ -87,6 +87,8 @@ jobs:
       # Static Web Apps no esta disponible en esta suscripcion (politica de
       # regiones); el frontend se sirve desde un Storage static website ($web).
       - name: Desplegar en Azure Storage
+        env:
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
         uses: azure/CLI@v2
         with:
           azcliversion: latest
